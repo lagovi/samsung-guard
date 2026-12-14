@@ -68,7 +68,9 @@ object ViberAnalysis {
         val appCtx = ctx.applicationContext
         synchronized(bufs) {
             val now = System.currentTimeMillis()
-            val b = bufs.getOrPut(e.chatId) { Buf(e.ts) }
+            // Debounce starts at arrival in Guard, not at the original Viber
+            // timestamp: catch-up may deliver messages that are hours old.
+            val b = bufs.getOrPut(e.chatId) { Buf(now) }
             b.msgs.add(e)
             b.task?.cancel(false)
             // Flush right away past the batch cap; otherwise wait for QUIET_MS
