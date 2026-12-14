@@ -318,7 +318,7 @@ object TelegramPoller {
         for (m in ordered) {
             val dir = if (m.dir == "in") DIR_IN else DIR_OUT
             val isMedia = m.body.startsWith("content://")
-            val text = if (isMedia) "" else m.body
+            val text = if (isMedia) "" else ViberApi.readableBody(m.body)
             val stamp = "`" + sdf.format(java.util.Date(m.ts)) + "`"
             if (isMedia) {
                 val file = ViberReader.exportMedia(ctx, m)

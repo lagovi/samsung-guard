@@ -185,8 +185,12 @@ object ViberApi {
         return env.optBoolean("ok", false)
     }
 
-    fun chats(ctx: Context, limit: Int = 100): List<Chat> {
-        val arr = query(ctx, "$BASE/chats?limit=$limit") ?: return emptyList()
+    fun chats(ctx: Context, limit: Int = 100): List<Chat> =
+        chatsOrNull(ctx, limit).orEmpty()
+
+    /** Unlike chats(), null distinguishes a provider failure from no chats. */
+    fun chatsOrNull(ctx: Context, limit: Int = 100): List<Chat>? {
+        val arr = query(ctx, "$BASE/chats?limit=$limit") ?: return null
         return elements(arr).map { o ->
             Chat(
                 chatId = o.optLong("chat_id"),
@@ -204,10 +208,14 @@ object ViberApi {
     }
 
     /** Messages of a chat, newest first. */
-    fun messages(ctx: Context, chatId: Long, limit: Int = 200, beforeId: Long? = null): List<Msg> {
+    fun messages(ctx: Context, chatId: Long, limit: Int = 200, beforeId: Long? = null): List<Msg> =
+        messagesOrNull(ctx, chatId, limit, beforeId).orEmpty()
+
+    /** Null = provider failed; an empty list is a valid, empty chat. */
+    fun messagesOrNull(ctx: Context, chatId: Long, limit: Int = 200, beforeId: Long? = null): List<Msg>? {
         val sb = StringBuilder("$BASE/messages?chat_id=$chatId&limit=$limit")
         if (beforeId != null) sb.append("&before_id=$beforeId")
-        val arr = query(ctx, sb.toString()) ?: return emptyList()
+        val arr = query(ctx, sb.toString()) ?: return null
         return elements(arr).map { o ->
             Msg(
                 id = o.optLong("id"),
@@ -222,6 +230,27 @@ object ViberApi {
                 quoteText = o.optString("quote_text").takeIf { it.isNotEmpty() },
                 editedTs = o.optLong("edited_ts"),
             )
+        }
+    }
+
+    /** Business/service messages store rich content as a JSON array. Surface
+     *  the visible txt blocks instead of forwarding the whole protocol blob. */
+    fun readableBody(body: String): String {
+        val trimmed = body.trim()
+        if (!trimmed.startsWith("[")) return body
+        return try {
+            val arr = JSONArray(trimmed)
+            val texts = (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                if (o.optString("Type").equals("txt", ignoreCase = true))
+                    o.optString("Text").takeIf { it.isNotBlank() }
+                else null
+            }
+            // An arbitrary user text such as "[1,2]" is not a Viber rich
+            // message; without a recognizable txt block keep it verbatim.
+            if (texts.isEmpty()) body else texts.joinToString("\n\n")
+        } catch (_: Exception) {
+            body
         }
     }
 

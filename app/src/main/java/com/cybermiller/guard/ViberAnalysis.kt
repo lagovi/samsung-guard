@@ -139,8 +139,8 @@ object ViberAnalysis {
         val tailSb = StringBuilder()
         for (m in tail) {
             val role = if (m.dir == "out") "владелец" else "клиент"
-            val text = if (m.body.startsWith("content://")) "[медиа]" else m.body
-            val quote = m.quoteText?.let { " (в ответ на «${it.take(80)}»)" } ?: ""
+            val text = if (m.body.startsWith("content://")) "[медиа]" else ViberApi.readableBody(m.body)
+            val quote = m.quoteText?.let { " (в ответ на «${ViberApi.readableBody(it).take(80)}»)" } ?: ""
             val edited = if (m.editedTs > 0) " ✏️(текст отредактирован)" else ""
             tailSb.append('[').append(sdf.format(Date(m.ts))).append("] ").append(role)
                 .append(quote).append(edited).append(": ")
@@ -149,7 +149,7 @@ object ViberAnalysis {
 
         val newSb = StringBuilder()
         for (e in batch) {
-            val text = if (e.body.startsWith("content://")) "[медиа]" else e.body
+            val text = if (e.body.startsWith("content://")) "[медиа]" else ViberApi.readableBody(e.body)
             newSb.append("- [").append(sdf.format(Date(e.ts))).append("] ")
                 .append(text.ifBlank { "(пусто)" }.take(500)).append('\n')
         }
